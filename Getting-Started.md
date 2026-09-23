@@ -276,7 +276,7 @@ For a player character, don't try to drive a dynamic body with forces — use th
 | Body falls through the floor | Fast body without `isBullet = true`, or a variable/huge `dt`. Raise `space.subSteps` too |
 | Object drifts forever | `body.force` assigned once and never cleared |
 | Character tips over | Missing `body.allowRotation = false` |
-| "Index out of bounds" on `space.arbiters.at(0)` | The list is empty — check the count first (and note `.length` is not the property you want) |
+| "Index out of bounds" on `space.arbiters.at(0)` | The list is empty — check `space.arbiters.length` before indexing |
 | Throw inside a collision callback | A property locked mid-step (e.g. rotating a static body already in the space) — queue the change until after `step()` |
 | Ground check fails randomly | The body fell asleep; a sleeping body has zero arbiters. Check `body.isSleeping` |
 | Nothing collides | `InteractionFilter` masks don't match, or the shape is a sensor |

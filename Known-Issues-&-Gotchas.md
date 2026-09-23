@@ -88,11 +88,12 @@ every shape of a compound polygon body will pile up on the body origin.
 
 ```typescript
 space.arbiters.at(0);         // ❌ "Index out of bounds" if empty
-space.arbiters.zpp_gl();      // ✅ the count
-space.arbiters.length;        // ❌ undefined — not the property you want
+space.arbiters.length;        // ✅ the count — check this first
 ```
 
-Engine lists are not JS arrays. Check the count with `zpp_gl()` before indexing.
+Engine lists are not JS arrays, but they do expose a real `length` getter, so
+guard the index with it. (`zpp_gl()` is the internal equivalent — you should not
+need to reach for it.)
 
 ### `space.interactionType()` returns `null` before the first step
 
