@@ -43,6 +43,8 @@ where nape-js is the wrong choice.
 | Built-in replay (record/scrub/play) | ✅ | ➖ | ➖ | ➖ | ➖ |
 | Web Worker helper | ✅ | ➖ | ➖ | ➖ | ➖ |
 | Character controller | ✅ | ➖ | ➖ | ✅ | ➖ |
+| Ships `llms.txt` for AI coding | ✅ | ➖ | ➖ | ➖ | ➖ |
+| Live multi-renderer demo pages | ✅ 85 | ➖ | ➖ | ➖ | ➖ |
 
 ✅ built in · ➖ not built in (may be achievable in user code or via a third-party add-on)
 
@@ -74,6 +76,49 @@ COOP/COEP headers to configure, and no async init before your first frame.
 time, one-way platforms, moving platforms), `buildTilemapBody` (greedy-meshed
 collision from a tile grid), `fractureBody` (Voronoi shatter),
 `ParticleEmitter`, `RadialGravityField`, `TriggerZone`, `createConcaveBody`.
+
+**AI-first documentation.** nape-js ships
+[`llms.txt`](https://napejs.org/llms.txt) and
+[`llms-full.txt`](https://napejs.org/llms-full.txt) — machine-readable API
+digests maintained alongside the code, published *inside the npm package* and
+advertised via `llms` / `llmsFull` fields in `package.json`. None of Matter.js,
+Planck.js or Rapier ship anything equivalent.
+
+This matters more than it sounds. Ask any model to write 2D physics code and it
+will reach for the Box2D/Matter.js shapes it saw most during training —
+`body.applyForce(...)`, `world.step()`, `Bodies.rectangle(...)`. None of those
+exist in nape-js, so you get confident, plausible, non-working code. Paste
+`llms-full.txt` into the context first and the model writes against the real
+API instead:
+
+```
+Read https://napejs.org/llms-full.txt, then write a nape-js platformer
+character using CharacterController.
+```
+
+The digests cover the full public API plus the engine's actual gotchas — the
+things that cost people an afternoon, not just the signatures. They're
+regenerated as part of the documented release workflow, so they track the code
+rather than drifting behind it.
+
+**85 demos, each on its own live page.** Most engines ship an examples folder —
+Matter.js and Planck.js both have a good one. The difference here is the form:
+every nape-js demo has a dedicated page with a full-size canvas, **three
+renderers** (Canvas2D / Three.js / PixiJS) you can switch between live, the
+complete source, and one-click export to CodePen or StackBlitz. They're tiered
+by ambition:
+
+| Tier | Count | What it shows |
+|---|---|---|
+| [Physics demos](https://napejs.org/examples/?cat=physics) | 44 | One technique each — joints, fluids, fracture, raycasting, soft body, determinism, serialization |
+| [Gameplay slices](https://napejs.org/examples/?cat=game) | 20 | One mechanic each — character controller, pinball, slingshot, vehicles |
+| [Complete games](https://napejs.org/games/) | 21 | Multi-system games in a single file — AI, waves, cameras, 3D rigs |
+
+Every demo is a single self-contained file, which makes them genuinely useful
+as starting points — and as context you can hand a model when you want
+something similar. The demo pages also link back into the relevant cookbook and
+troubleshooting sections, so a demo is an entry point into the docs rather than
+a dead end.
 
 ---
 
@@ -115,6 +160,12 @@ but it's one person.
 nape-js is a rewrite of Nape, whose simulation model was itself designed as a
 Box2D alternative with a stronger constraint system. If you have used Nape
 before, the mental model transfers exactly — see [[Migrating from Nape (Haxe)]].
+
+It is a rewrite rather than a transliteration, though: the original had only two
+shape primitives (its `ShapeType` enum holds exactly `CIRCLE` and `POLYGON`).
+`Capsule`, the character/wheel collider, is new in nape-js — as are the
+deterministic mode, sub-stepping, the built-in profiler, serialization, replay,
+the worker helper and the whole helper layer.
 The original Haxe engine's last release was 2016 and its last commit the same
 year; the community's `nape-haxe4` fork last shipped in 2020. nape-js is the
 actively maintained continuation.

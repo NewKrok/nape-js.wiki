@@ -22,6 +22,7 @@ This page covers what you actually have to change.
 | `space.step(dt, vi, pi)` | same | **same**, now argument-validated |
 | `body.space = space` | same | **same** |
 | `Vec2.weak()` / `dispose()` | same | **same** |
+| Shapes | `Circle`, `Polygon` only | **+ `Capsule`**, a new third primitive |
 | Rendering | `nape.util.ShapeDebug` | `DebugDraw` + `space.debugDraw()` |
 | `nape.Config` | public | **not exported from the package root** |
 
@@ -78,8 +79,8 @@ space.step(1 / 60);                       // same defaults: 10 velocity, 10 posi
   quietly. If your Haxe code ever passed a bad `dt`, you'll find out now.
 - **Adding to a space** — both `body.space = space` and `space.bodies.add(body)`
   work, exactly as in Haxe. Same for `constraint.space`.
-- **Shapes** — `Circle`, `Polygon` (with `Polygon.box()`, `.rect()`, `.regular()`),
-  `Capsule`, `Edge`. Same constructors.
+- **Shapes** — `Circle`, `Polygon` (with `Polygon.box()`, `.rect()`, `.regular()`)
+  and `Edge`. Same constructors. (`Capsule` is **new** — see §6.5.)
 - **Constraints** — `PivotJoint`, `DistanceJoint`, `AngleJoint`, `WeldJoint`,
   `MotorJoint`, `LineJoint`, `PulleyJoint`, `SpringJoint`, `UserConstraint`.
   All present, same anchors-in-local-coordinates model, same `stiff` /
@@ -196,6 +197,42 @@ for `space.sleepDelay`.
 
 ---
 
+## 6.5. New shape: `Capsule`
+
+Haxe Nape had exactly **two** shape primitives. Its `ShapeType` enum is closed at
+two values:
+
+```haxe
+// deltaluca/nape — cx-src/nape/shape/ShapeType.cx
+Flags(ShapeType,
+    prop(CIRCLE,0)
+    prop(POLYGON,1)
+)
+```
+
+nape-js adds `Capsule` as a first-class `Shape` subtype, with a third
+`ShapeType.CAPSULE` member:
+
+```typescript
+new Capsule(width, height);   // TOTAL dims tip-to-tip; width >= height
+```
+
+Capsules are the natural collider for characters and wheels — rounded ends mean
+they don't catch on tile seams or ledge corners the way a box does, and they
+don't roll away like a circle. If your Haxe project built one out of a polygon
+plus circles, or lived with a box collider snagging on geometry, this replaces
+that workaround.
+
+Note the constructor takes **total** dimensions, not a radius:
+`new Capsule(60, 20)` is 60 long and 20 thick, giving a radius of 10. Passing a
+radius where a width belongs produces a sliver that wedges into level geometry.
+
+`Edge`, by contrast, **is** a port — it existed in Haxe Nape
+(`cx-src/nape/shape/Edge.cx`) and, in both engines, describes one edge of a
+polygon rather than being a shape primitive of its own.
+
+---
+
 ## 6. Small API differences
 
 | Haxe | nape-js | Note |
@@ -215,6 +252,9 @@ for `space.sleepDelay`.
 ## 7. What's new — worth a look while porting
 
 None of this existed in Haxe Nape. Some of it will let you delete code.
+
+**A third shape primitive**, `Capsule` — see §6.5. The usual reason to reach for
+it is a character or wheel collider.
 
 **On `Space`:**
 
