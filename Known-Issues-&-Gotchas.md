@@ -1,7 +1,8 @@
 # Known Issues & Gotchas
 
 Engine behaviours that are surprising but *intentional*, plus the genuine
-limitations. Everything here was verified against **nape-js 3.42.3** by running
+limitations. Everything here was verified against **nape-js 3.42.3** (the
+`GeomPoly.cut()` entries and the 3.42.4 fixes against **3.42.4**) by running
 it, not by reading the source.
 
 For symptom-first debugging ("my body falls through the floor"), start with the
@@ -291,11 +292,11 @@ for (let i = 0; i < pieces.length; i++) {
 
 ---
 
-## Bugs in 3.42.3, fixed in the next release
+## Bugs fixed in 3.42.4
 
-Real defects found by the oracle test suites. Each is present in the published
-3.42.3 and fixed in the source for the next release; the workaround applies
-until you upgrade.
+Real defects found by the oracle test suites. Each is present in 3.42.3 and
+earlier and fixed in **3.42.4** (verified against the published package) —
+upgrade, or use the workaround on older versions.
 
 ### `CbType.ANY_CONSTRAINT` matches no constraint
 
