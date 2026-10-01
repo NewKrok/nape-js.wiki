@@ -175,8 +175,10 @@ coordinates.
 is the standard fix for jitter when a joint fights another constraint, such as a
 rope pulling against the floor.
 
-**Breakable constraint** — set `maxForce` / `maxError` and the joint breaks when
-exceeded, firing a `BREAK` event to a `ConstraintListener`.
+**Breakable constraint** — set `breakUnderForce` (with `maxForce`) or
+`breakUnderError` (with `maxError`) and the joint breaks when the limit is
+exceeded, firing a `BREAK` event to a `ConstraintListener`. Without the
+`breakUnder*` flag the limit only clamps the joint.
 
 **Slack** — a joint whose current state is inside its allowed range applies no
 force at all. An `AngleJoint` with `jointMin < jointMax` is a pure range limit

@@ -135,7 +135,7 @@ discussion — open an issue first.
 - **A cookbook recipe.** If you solved something non-obvious, the
   [cookbook](https://github.com/NewKrok/nape-js/blob/master/docs/guides/cookbook.md)
   is the right home for it.
-- **Tests.** Coverage sits around 80% statements; the uncovered edges are real
+- **Tests.** Coverage sits around 89% statements; the uncovered edges are real
   gaps, not noise.
 - **A troubleshooting entry.** If something cost you an afternoon, it will cost
   someone else one too.

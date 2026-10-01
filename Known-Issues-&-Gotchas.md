@@ -165,6 +165,19 @@ fight each other every step. Soften the joint (`stiff = false`, `frequency ≈ 1
 `damping = 1`) rather than adding slack via `jointMin = 0` — slack breaks
 balanced lifts.
 
+### Joints only break when you opt in
+
+`maxForce` and `maxError` on their own only **clamp** a joint: it holds at the
+limit and never breaks, so a `BREAK` listener never fires. Breaking needs
+`breakUnderForce = true` (with `maxForce`) or `breakUnderError = true` (with
+`maxError`); both default to `false`. With the default `removeOnBreak = true`
+the broken joint also leaves the space.
+
+```typescript
+joint.maxForce = 5000;
+joint.breakUnderForce = true; // without this the joint is clamped, never broken
+```
+
 ### `Material(elasticity, dynamicFriction, staticFriction, density)`
 
 Argument order catches everyone. **`density = 0` gives a zero-mass body and an
@@ -257,6 +270,76 @@ the use case.
 If the start and end points of the cut are equal, the internal pointer walk
 throws a `TypeError`. Guard against degenerate cut lines in user input (a click
 without a drag is the usual source).
+
+### `GeomPoly.cut()` through a single reflex vertex returns a pinched piece
+
+When the cut line only *touches* a reflex vertex (both neighbours on one side,
+the polygon continuing on the other), the two lobes on the touching side come
+back as **one** piece pinched at that vertex — `isSimple()` is `false`, though
+the areas still add up. Split such pieces yourself:
+
+```typescript
+const notch = new GeomPoly([
+  new Vec2(0, 0), new Vec2(20, 0), new Vec2(20, 20), new Vec2(10, 10), new Vec2(0, 20),
+]);
+const pieces = notch.cut(new Vec2(-5, 10), new Vec2(25, 10)); // 200 + 100 (pinched)
+for (let i = 0; i < pieces.length; i++) {
+  const p = pieces.at(i);
+  if (!p.isSimple()) p.simpleDecomposition(); // → the two 50-area triangles
+}
+```
+
+---
+
+## Bugs in 3.42.3, fixed in the next release
+
+Real defects found by the oracle test suites. Each is present in the published
+3.42.3 and fixed in the source for the next release; the workaround applies
+until you upgrade.
+
+### `CbType.ANY_CONSTRAINT` matches no constraint
+
+Bodies, shapes and compounds carry their `ANY_*` type automatically;
+constraints never received `ANY_CONSTRAINT`, so a `ConstraintListener` on it
+(`BREAK`, `SLEEP`, `WAKE`) never fires. Workaround: tag the joints yourself.
+
+```typescript
+const jointTag = new CbType();
+joint.cbTypes.add(jointTag);
+space.listeners.add(new ConstraintListener(CbEvent.BREAK, jointTag, handler));
+```
+
+(Earlier versions of the docs presented this as intended behaviour. It wasn't.)
+
+### `MotorJoint` turns bodies to `NaN` when neither can rotate
+
+A `MotorJoint` between two bodies that both have no rotational freedom (static,
+or `allowRotation = false`) divides by a zero effective mass and sets the
+dynamic body's `angularVel` to `NaN`. Don't attach a motor to a body with
+`allowRotation = false`.
+
+### `GeomPoly.cut()` along edges or through vertices
+
+A cut line that runs exactly along a polygon edge, or through vertices, could
+leave the polygon uncut (a line along a comb tooth's side) or return two lobes
+joined by a zero-width bridge (`isSimple()` is `false`). Check `isSimple()` on
+the pieces and `simpleDecomposition()` the bad ones, or nudge axis-aligned cut
+lines off exact vertex coordinates.
+
+### An impure `ACCEPT_ONCE` / `IGNORE_ONCE` pre-listener stops running
+
+A non-pure `PreListener` returning a `_ONCE` flag should keep both bodies awake
+so the handler runs every step. In collision and fluid interactions this
+failed whenever the static body happened to be the arbiter's first body
+(depends on insertion order): the dynamic body fell asleep and the handler
+stopped being called. Workaround: keep the body awake yourself with a zero
+impulse before each step — re-assigning `velocity` or `angularVel` does *not*
+wake it.
+
+```typescript
+body.applyImpulse(new Vec2(0, 0)); // wakes the body, no physical effect
+space.step(1 / 60);
+```
 
 ---
 
