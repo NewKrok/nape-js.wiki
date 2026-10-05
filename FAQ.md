@@ -73,10 +73,10 @@ other. Treat it as an error, not a warning.
 
 ### How big is it?
 
-About 166 KB gzip for the published main entry, which always includes the full
-engine. Reducing this is the top roadmap item
+About 174 KB gzip for the published main entry, which always includes the full
+engine. A slim core entry was investigated and closed as not planned
 ([#154](https://github.com/NewKrok/nape-js/issues/154)). If bundle size is a
-hard constraint today, see [[Engine Comparison]].
+hard constraint, see [[Engine Comparison]].
 
 ---
 
@@ -231,8 +231,9 @@ lockstep across heterogeneous clients won't work. See
 ### Can I save and restore a simulation?
 
 Yes — `spaceToJSON` / `spaceFromJSON`, or `spaceToBinary` / `spaceFromBinary`
-for the compact form. Two caveats: `UserConstraint` instances are skipped, and
-binary snapshots don't carry `userData`.
+for the compact form. Two caveats: a `UserConstraint` is only saved through a
+`UserConstraintCodec` you pass to both calls (since 3.43.0; skipped otherwise),
+and binary snapshots don't carry `userData`.
 
 ### Can I record and replay a session?
 

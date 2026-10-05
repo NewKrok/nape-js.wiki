@@ -150,8 +150,10 @@ well-specified.
 
 [ROADMAP.md](https://github.com/NewKrok/nape-js/blob/master/ROADMAP.md) tracks
 priorities, and is unusually explicit about what was *cancelled* and why — worth
-reading before proposing a large feature. The current top items are bundle-size
-reduction (a slim core entry), a Phaser adapter, and a React/R3F integration.
+reading before proposing a large feature. The active priorities are demo /
+example growth and test coverage; bundle-size reduction (a slim core entry) and
+a Phaser adapter were cancelled in 2026-09, and a React/R3F integration sits in
+the long tail.
 
 Demo-front growth is deliberately paused: the grid is saturated, and the
 investment has shifted toward discoverability and onboarding rather than feature

@@ -130,10 +130,10 @@ bodies and it's the bottleneck, use Rapier. nape-js is comfortable in the
 hundreds-of-active-bodies range typical of a 2D game.
 
 **Bundle size is your hard constraint.** nape-js's published main entry is
-roughly **166 KB gzip** because it eagerly registers the whole engine. Matter.js
-is meaningfully smaller. A slim core entry is the top roadmap item
-([#154](https://github.com/NewKrok/nape-js/issues/154)) — until it lands, budget
-for the full engine. (The *source* module graph is tree-shakeable; the published
+roughly **174 KB gzip** because it eagerly registers the whole engine. Matter.js
+is meaningfully smaller. A slim core entry was investigated and closed as not
+planned ([#154](https://github.com/NewKrok/nape-js/issues/154)), so budget for
+the full engine. (The *source* module graph is tree-shakeable; the published
 `dist/` entry is not.)
 
 **You need an existing framework plugin today.** Matter.js has a Phaser

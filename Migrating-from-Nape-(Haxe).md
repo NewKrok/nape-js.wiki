@@ -24,7 +24,7 @@ This page covers what you actually have to change.
 | `Vec2.weak()` / `dispose()` | same | **same** |
 | Shapes | `Circle`, `Polygon` only | **+ `Capsule`**, a new third primitive |
 | Rendering | `nape.util.ShapeDebug` | `DebugDraw` + `space.debugDraw()` |
-| `nape.Config` | public | **not exported from the package root** |
+| `nape.Config` | public | **same** — `import { Config }` (since 3.43.0) |
 
 Nearly everything else is a straight translation.
 
@@ -178,19 +178,20 @@ it.
 
 ---
 
-## 5. `Config` is not exported
+## 5. `Config`
 
 Haxe Nape exposed `nape.Config` for tuning global thresholds — `sleepDelay`,
 `linearSleepThreshold`, `angularSleepThreshold`, `collisionSlop`,
-`elasticThreshold`, the CCD thresholds.
+`elasticThreshold`, the CCD thresholds. nape-js exports the same object, with
+the same fields and defaults (`sleepDelay: 60`, `linearSleepThreshold: 0.2`,
+`angularSleepThreshold: 0.4`, …), since 3.43.0:
 
-The `Config` class still exists internally with all the same fields and
-defaults (`sleepDelay: 60`, `linearSleepThreshold: 0.2`,
-`angularSleepThreshold: 0.4`, …), but **there is no public export path from the
-package root**. If you relied on tuning these,
-[open an issue](https://github.com/NewKrok/nape-js/issues) describing which
-field and why — that's the input needed to expose it deliberately rather than
-by accident.
+```typescript
+import { Config } from "@newkrok/nape-js";
+Config.sleepDelay = 30;
+```
+
+It is process-wide — every `Space` sees the change — and not part of snapshots.
 
 Note that the sleeping parameters are *not* on `Space` either; don't go looking
 for `space.sleepDelay`.
@@ -241,7 +242,7 @@ polygon rather than being a shape primitive of its own.
 | `AABB.dispose()` | — | Removed; plain GC object |
 | `Vec2List.dispose()` | — | Removed |
 | `nape.util.Debug` | `Debug` (unrelated) | See §4 |
-| `nape.Config` | internal only | See §5 |
+| `nape.Config` | `Config` | See §5 |
 | `step()` accepted anything | validates & throws | See §2 |
 
 `Space` also gained members Haxe never had: `deterministic`, `subSteps`,
@@ -294,8 +295,9 @@ You must import the package root first, or the classes they construct will be
 missing their factory wiring. This is the single most common setup mistake —
 see [[FAQ]].
 
-Serializer limitations worth knowing: `UserConstraint` instances are skipped by
-`spaceToJSON`, and binary snapshots do not carry `userData`.
+Serializer limitations worth knowing: a `UserConstraint` is only saved through
+a `UserConstraintCodec` (`options.userConstraints`, since 3.43.0), and binary
+snapshots do not carry `userData`.
 
 ---
 
@@ -329,7 +331,8 @@ one won't work with the other.
    `PixiDebugDraw`).
 3. Search for `Debug` and check every hit — the name survived, the meaning
    didn't.
-4. Search for `Config.` — you'll need another approach.
+4. Search for `Config.` — add `Config` to your nape-js import (3.43.0+); the
+   fields are the same.
 5. Drop `AABB.dispose()` / `Vec2List.dispose()` calls.
 6. Verify no `space.step()` call can receive a NaN or non-positive `dt` — a
    variable-timestep loop with a paused tab is the classic source.

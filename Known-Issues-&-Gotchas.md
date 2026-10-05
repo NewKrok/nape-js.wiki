@@ -1,9 +1,9 @@
 # Known Issues & Gotchas
 
 Engine behaviours that are surprising but *intentional*, plus the genuine
-limitations. Everything here was verified against **nape-js 3.42.3** (the
-`GeomPoly.cut()` entries and the 3.42.4 fixes against **3.42.4**) by running
-it, not by reading the source.
+limitations. Everything here was verified against **nape-js 3.42.3** (the 3.42.4 fixes
+against **3.42.4**, the 3.43.0 fixes against **3.43.0**) by running it,
+not by reading the source.
 
 For symptom-first debugging ("my body falls through the floor"), start with the
 [troubleshooting guide](https://github.com/NewKrok/nape-js/blob/master/docs/guides/troubleshooting.md).
@@ -49,10 +49,31 @@ new Capsule(20, 60);   // ❌ throws: width must be >= height
 ```
 
 Passing a radius where a width belongs gives you a sliver that wedges into
-level geometry. `width` must be `>= height`.
+level geometry. `width` must be `>= height`. There is no `Capsule.create()` /
+`Capsule.createVertical()` — older docs listed them, but they never existed;
+use the constructor.
 
-> ⚠️ The README currently lists `Capsule.create()` and `Capsule.createVertical()`.
-> **Those static methods do not exist** — use the constructor.
+### Some setters throw inside a `PreListener`
+
+`shape.sensorEnabled`, `shape.filter`, `shape.material` and the other setters
+that rewrite broadphase / arbiter state throw `"… cannot be set during a space
+step()"` while a step is running. `PreListener` handlers run mid-step, so that
+is where people hit it. Record the change in the handler and apply it after
+`step()` returns:
+
+```typescript
+let makeSensor = false;
+space.listeners.add(new PreListener(InteractionType.COLLISION, a, b, () => {
+  makeSensor = true;           // ghostShape.sensorEnabled = true would throw here
+  return PreFlag.IGNORE;
+}));
+space.step(1 / 60);
+if (makeSensor) ghostShape.sensorEnabled = true;  // ✅ the step is over
+```
+
+This is deliberate and matches upstream nape. `BodyListener`,
+`InteractionListener` and `ConstraintListener` callbacks are delivered after
+the step, so they may change these directly.
 
 ### Shapes have no `rotation` property
 
@@ -192,6 +213,13 @@ Keep a small minimum (`0.01`) rather than an exact zero.
 
 ---
 
+### Listener `precedence` runs in opposite directions
+
+`BodyListener` / `ConstraintListener` run **higher** precedence first;
+`InteractionListener` / `PreListener` run **lower** precedence first (ties:
+oldest first). For PreListeners the last one called wins, so the
+highest-precedence one has the final say on the flag. Faithful to Haxe nape.
+
 ## Helper gotchas
 
 ### `buildTilemapBody` returns a detached body
@@ -237,56 +265,122 @@ Consequence for the repo's own tests: golden determinism fixtures are pinned to
 CI's Linux x64 and must be regenerated there, never from a developer's macOS
 machine.
 
-### Bundle size: ~166 KB gzip, and the published entry is not tree-shakeable
+### Bundle size: ~174 KB gzip, and the published entry is not tree-shakeable
 
 The published main entry eagerly imports the bootstrap, which registers every
 engine class — so `dist/` consumers always get the whole engine regardless of
 what they import. The *source* module graph **is** tree-shakeable (importing
 `Vec2` alone from `src/` costs ~13 KB raw), but that doesn't help npm consumers.
 
-A slim core entry is the top roadmap item
-([#154](https://github.com/NewKrok/nape-js/issues/154)); it would bring a
-typical game to roughly 95–105 KB gzip. Until then, budget for the full engine.
+A slim core entry was investigated ([#154](https://github.com/NewKrok/nape-js/issues/154))
+and closed as not planned: it needs the factory registrations split out of
+`core/bootstrap.ts`, and at this size the engine is not an outlier among JS
+physics engines. Budget for the full engine.
 
 ### Serialization does not capture everything
 
-- `spaceToJSON` **skips `UserConstraint` instances** — a custom constraint will
-  not survive a round trip.
+- **A `UserConstraint` needs a codec.** Its state lives in subclass fields, so
+  pass a `UserConstraintCodec` as `options.userConstraints` to the save *and*
+  the load call (and to `Recorder` / `Player`) — since 3.43.0. Without one it is
+  left out of the snapshot. See the
+  [cookbook](https://github.com/NewKrok/nape-js/blob/master/docs/guides/cookbook.md#saving-a-userconstraint).
 - **Binary snapshots do not carry `userData`.** JSON snapshots do.
 - Arbiters and broadphase state are not stored; they're rebuilt on the first
   step after restore. That's by design, but it means a restored space isn't
   byte-identical until it has stepped once.
 
-### `Config` is not publicly exported
+### Degenerate geometry
 
-The global tuning object — `sleepDelay`, `linearSleepThreshold`,
-`angularSleepThreshold`, `collisionSlop`, `elasticThreshold`, the CCD thresholds
-— exists internally with the same fields and defaults as Haxe Nape, but has no
-export path from the package root. If you need to tune one,
-[open an issue](https://github.com/NewKrok/nape-js/issues) naming the field and
-the use case.
+- `GeomPoly.simpleDecomposition()` can throw on three edges crossing at one
+  point or a vertex visited twice (spikes, keyholes), rarely returns a
+  zero-area or self-crossing piece, and `isSimple()` can miss a crossing on a
+  vertical edge. Clean input first (`simplify`, drop duplicate points).
+- `MarchingSquares.run` samples past the bound when the bounds are not a whole
+  number of cells, and with `combine = true` can crash on a tiny negative value
+  next to a notch — use whole cells and clamp near-zero values.
+
+All inherited from Haxe nape, pinned by `it.fails` tests in the repo.
+
+### `Config` is global
+
+`Config` (exported since 3.43.0) holds the engine's tuning constants —
+`sleepDelay`, `linearSleepThreshold`, `collisionSlop`, the CCD thresholds. The
+engine reads it on every use, so a change affects **every** `Space` in the
+process at once, and it is not stored in snapshots: a replay or determinism
+test only reproduces with the same values on both sides.
+
+---
+
+## Bugs fixed in 3.43.0
+
+Present in 3.42.4 and earlier, fixed in **3.43.0** — upgrade, or use the
+workaround on older versions.
+
+### Serialization from the published package saves no constraints
+
+The serializers told joint types apart by class name, which the minified
+`dist/` bundle renames — so `spaceToJSON` / `spaceToBinary` from npm silently
+dropped every constraint. `SpringJoint` was not handled at all. No workaround
+short of upgrading; rebuild joints from your own level data after loading.
+
+`PulleyJoint` lost `body3` / `body4` (restored as `null`, so the joint threw on
+the next step), and a restored space added bodies and constraints in reverse
+order, so the order-dependent solver drifted away from the original. Both are
+fixed in 3.43.0 — a restored space now steps like the original.
+
+### Joints go limp after loading a JSON save
+
+`maxForce` / `maxError` default to `Infinity`, which `JSON.stringify` writes as
+`null`; loading set the limit to `null`, i.e. zero, and joints stopped holding.
+3.43.0 reads `null` back as `Infinity`, so old saves load correctly. Workaround:
+after `spaceFromJSON`, set `c.maxForce = Infinity` (and `maxError`) where it
+came back falsy.
+
+### Engine fixes found by the 3.43.0 oracle test suites
+
+- `body.arbiters` listed inactive (expiring) arbiters, so Body impulse queries
+  and `crushFactor()` threw right after a separation.
+- `body.interactingBodies()` returned nothing without a type, every partner for
+  `FLUID`, and ignored `depth`.
+- An AABB query could search the wrong region after a tiny far-away query;
+  `DYNAMIC_AABB_TREE` containment could report a body with a shape sticking out.
+- `polygon.localVerts` / `worldVerts` were not iterable and not `Vec2List`s.
+- A finished `for...of` iterator could advance another iteration if `next()`
+  was called on it again.
+- Multi-DOF `UserConstraint`s converged slower than they should (Cholesky
+  off-by-one, also in Haxe nape).
+- A `WeldJoint` between bodies that cannot translate (e.g. `allowMovement =
+  false` against a static body) with an offset anchor spun up without bound.
+
+### `listener.options = cbType` throws
+
+The `options` setter of `BodyListener` / `ConstraintListener` and the
+`options1` / `options2` setters of `InteractionListener` / `PreListener` are
+typed `OptionType | CbType`, but a bare `CbType` threw `Cannot read properties
+of undefined (reading 'head')`. Workaround: `listener.options = new OptionType(cbType)`.
 
 ### `GeomPoly.cut()` crashes on a zero-length cut line
 
-If the start and end points of the cut are equal, the internal pointer walk
-throws a `TypeError`. Guard against degenerate cut lines in user input (a click
-without a drag is the usual source).
+If the start and end points of the cut were equal, the internal pointer walk
+threw a `TypeError`. Since 3.43.0 such a line cuts nothing and returns one
+uncut copy, like a line that misses the polygon. Workaround: skip the cut when
+the points are equal (a click without a drag is the usual source).
 
 ### `GeomPoly.cut()` through a single reflex vertex returns a pinched piece
 
-When the cut line only *touches* a reflex vertex (both neighbours on one side,
-the polygon continuing on the other), the two lobes on the touching side come
+When the cut line only *touched* a reflex vertex (both neighbours on one side,
+the polygon continuing on the other), the two lobes on the touching side came
 back as **one** piece pinched at that vertex — `isSimple()` is `false`, though
-the areas still add up. Split such pieces yourself:
+the areas still add up. Workaround: split such pieces yourself.
 
 ```typescript
 const notch = new GeomPoly([
   new Vec2(0, 0), new Vec2(20, 0), new Vec2(20, 20), new Vec2(10, 10), new Vec2(0, 20),
 ]);
-const pieces = notch.cut(new Vec2(-5, 10), new Vec2(25, 10)); // 200 + 100 (pinched)
+const pieces = notch.cut(new Vec2(-5, 10), new Vec2(25, 10)); // 3.43.0: 200 + 50 + 50
 for (let i = 0; i < pieces.length; i++) {
   const p = pieces.at(i);
-  if (!p.isSimple()) p.simpleDecomposition(); // → the two 50-area triangles
+  if (!p.isSimple()) p.simpleDecomposition(); // ≤ 3.42.4: → the two 50-area triangles
 }
 ```
 
