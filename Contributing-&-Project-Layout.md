@@ -135,8 +135,11 @@ discussion — open an issue first.
 - **A cookbook recipe.** If you solved something non-obvious, the
   [cookbook](https://github.com/NewKrok/nape-js/blob/master/docs/guides/cookbook.md)
   is the right home for it.
-- **Tests.** Coverage sits around 89% statements; the uncovered edges are real
-  gaps, not noise.
+- **Tests.** Coverage sits around 96% statements / 90% branches, and CI fails
+  if it drops below the floors in `packages/nape-js/vitest.config.ts`. Much of
+  what is left is defensive or numerically unreachable, so prefer behavioural
+  tests checked against an independent oracle over chasing the number — see the
+  [testing guide](https://github.com/NewKrok/nape-js/blob/master/docs/guides/testing.md#coverage).
 - **A troubleshooting entry.** If something cost you an afternoon, it will cost
   someone else one too.
 

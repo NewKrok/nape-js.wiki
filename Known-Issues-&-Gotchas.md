@@ -293,8 +293,10 @@ physics engines. Budget for the full engine.
 
 - `GeomPoly.simpleDecomposition()` can throw on three edges crossing at one
   point or a vertex visited twice (spikes, keyholes), rarely returns a
-  zero-area or self-crossing piece, and `isSimple()` can miss a crossing on a
-  vertical edge. Clean input first (`simplify`, drop duplicate points).
+  zero-area or self-crossing piece, and an edge crossing the interior of a
+  *vertical* edge can be missed — `isSimple()` then returns `true`, and
+  `simpleDecomposition()` can return the self-crossing ring as a single piece.
+  Clean input first (`simplify`, drop duplicate points).
 - `MarchingSquares.run` samples past the bound when the bounds are not a whole
   number of cells, and with `combine = true` can crash on a tiny negative value
   next to a notch — use whole cells and clamp near-zero values.

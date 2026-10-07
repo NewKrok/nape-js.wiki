@@ -20,8 +20,8 @@ actively maintained continuation.
 ### Is nape-js production ready?
 
 It's used in shipped games (see the
-[showcase](https://napejs.org/showcase/)), carries thousands of tests at ~89%
-statement coverage, and has an automated per-package release pipeline. It is
+[showcase](https://napejs.org/showcase/)), carries thousands of tests at ~96%
+statement coverage (enforced in CI), and has an automated per-package release pipeline. It is
 maintained by one person in their own time — factor that into your risk
 assessment, and note that it's MIT licensed, so you can fork it if that
 calculation ever changes.
